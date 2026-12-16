@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<header>
+  <h1>Not watched yet</h1>
+  <span class="meta">My services · {{ country }}</span>
+  <a href="/?refresh=1">Refresh</a>
+</header>
+
+{% if demo %}
+<div class="banner">Demo data from a fixture file, not your JustWatch account.</div>
+{% endif %}
+
+{% if report.groups.is_empty() %}
+<p>Nothing left to watch on your services. 🎉</p>
+{% endif %}
+
+<div class="grid">
+{% for g in report.groups %}
+  <section>
+    <h2>
+      {% if let Some(icon) = g.provider.icon_url %}<img src="{{ icon }}" alt="">{% endif %}
+      {{ g.provider.name }}
+      <span class="count">{{ g.count() }}</span>
+    </h2>
+
+    {% if !g.shows.is_empty() %}
+    <h3>Series</h3>
+    <ul>
+      {% for it in g.shows %}
+      <li>
+        {% include "item_name.html" %}
+        <span class="detail{% if it.started %} started{% endif %}">{{ it.detail }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if !g.movies.is_empty() %}
+    <h3>Movies</h3>
+    <ul>
+      {% for it in g.movies %}
+      <li>{% include "item_name.html" %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+
+{% if report.elsewhere > 0 %}
+<footer>{{ report.elsewhere }} unwatched title(s) are not included in any of your services and are not shown.</footer>
+{% endif %}
+{% endblock %}

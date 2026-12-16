@@ -1,0 +1,38 @@
+{
+  "my_providers": [
+    { "id": 8, "name": "Netflix" },
+    { "id": 337, "name": "Disney Plus" },
+    { "id": 1899, "name": "Max" },
+    { "id": 119, "name": "Amazon Prime Video" }
+  ],
+  "titles": [
+    { "id": "tss1", "name": "The Bear", "year": 2022, "kind": "show", "origin": "tracking",
+      "seasons": [ {"number":1,"total_episodes":8,"seen_episodes":8}, {"number":2,"total_episodes":10,"seen_episodes":10},
+                   {"number":3,"total_episodes":10,"seen_episodes":0}, {"number":4,"total_episodes":10,"seen_episodes":0} ],
+      "offers": [ {"provider_id":337,"monetization":"FLATRATE"} ] },
+    { "id": "tss2", "name": "Arcane", "year": 2021, "kind": "show", "origin": "watchlist",
+      "seasons": [ {"number":1,"total_episodes":9,"seen_episodes":9}, {"number":2,"total_episodes":9,"seen_episodes":5} ],
+      "offers": [ {"provider_id":8,"monetization":"FLATRATE"} ] },
+    { "id": "tss3", "name": "Dark", "year": 2017, "kind": "show", "origin": "tracking",
+      "seasons": [ {"number":1,"total_episodes":10,"seen_episodes":10}, {"number":2,"total_episodes":8,"seen_episodes":8},
+                   {"number":3,"total_episodes":8,"seen_episodes":8} ],
+      "offers": [ {"provider_id":8,"monetization":"FLATRATE"} ] },
+    { "id": "tss4", "name": "The Last of Us", "year": 2023, "kind": "show", "origin": "tracking",
+      "seasons": [ {"number":1,"total_episodes":9,"seen_episodes":0}, {"number":2,"total_episodes":7,"seen_episodes":0} ],
+      "offers": [ {"provider_id":1899,"monetization":"FLATRATE"} ] },
+    { "id": "tss5", "name": "Severance", "year": 2022, "kind": "show", "origin": "watchlist",
+      "seasons": [ {"number":1,"total_episodes":9,"seen_episodes":9}, {"number":2,"total_episodes":10,"seen_episodes":3} ],
+      "offers": [ {"provider_id":350,"monetization":"FLATRATE"} ] },
+    { "id": "tm1", "name": "Dune: Part Two", "year": 2024, "kind": "movie", "origin": "watchlist", "seen": false,
+      "offers": [ {"provider_id":1899,"monetization":"FLATRATE"}, {"provider_id":119,"monetization":"RENT"} ] },
+    { "id": "tm2", "name": "Oppenheimer", "year": 2023, "kind": "movie", "origin": "watchlist", "seen": true,
+      "offers": [ {"provider_id":119,"monetization":"FLATRATE"} ] },
+    { "id": "tm3", "name": "Inside Out 2", "year": 2024, "kind": "movie", "origin": "watchlist", "seen": false,
+      "offers": [ {"provider_id":337,"monetization":"FLATRATE"} ] },
+    { "id": "tm4", "name": "The Batman", "year": 2022, "kind": "movie", "origin": "watchlist", "seen": false,
+      "offers": [ {"provider_id":1899,"monetization":"FLATRATE"}, {"provider_id":119,"monetization":"FLATRATE"} ] },
+    { "id": "tss2", "name": "Arcane", "year": 2021, "kind": "show", "origin": "tracking",
+      "seasons": [ {"number":1,"total_episodes":9,"seen_episodes":9}, {"number":2,"total_episodes":9,"seen_episodes":5} ],
+      "offers": [ {"provider_id":8,"monetization":"FLATRATE"} ] }
+  ]
+}

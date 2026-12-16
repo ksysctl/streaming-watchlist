@@ -1,0 +1,2 @@
+{% if let Some(url) = it.url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ it.name }}</a>{% else %}<span>{{ it.name }}</span>{% endif %}
+{% if let Some(y) = it.year %}<span class="year">{{ y }}</span>{% endif %}

@@ -191,3 +191,6 @@ async fn main() -> Result<()> {
     .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

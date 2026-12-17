@@ -13,6 +13,7 @@ fn fixture_state(path: &str) -> Arc<AppState> {
     Arc::new(AppState {
         source: CachedSource::new(Box::new(fixture), Duration::from_secs(60)),
         country: "CR".into(),
+        request_timeout: Duration::from_secs(120),
     })
 }
 
@@ -127,6 +128,10 @@ async fn responses_carry_security_headers() {
         let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
         assert!(csp.contains("default-src 'none'"), "{uri}: {csp}");
         assert!(csp.contains("frame-ancestors 'none'"), "{uri}: {csp}");
+        assert!(
+            csp.contains("img-src https://images.justwatch.com;"),
+            "{uri}: {csp}"
+        );
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
         assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY", "{uri}");
         assert_eq!(headers[header::REFERRER_POLICY], "no-referrer", "{uri}");

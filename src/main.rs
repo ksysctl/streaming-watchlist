@@ -4,7 +4,12 @@ mod report;
 mod source;
 mod web;
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+};
 
 use anyhow::{Result, bail};
 use clap::Parser;
@@ -40,12 +45,34 @@ struct Args {
     #[arg(long = "static", value_name = "OUT.html")]
     static_out: Option<PathBuf>,
 
+    /// Address to listen on. Anything but localhost exposes your viewing
+    /// history to the network.
+    #[arg(long, env = "HOST", default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
+    host: IpAddr,
+
     #[arg(long, env = "PORT", default_value_t = 3000)]
     port: u16,
 
     /// Minutes to keep JustWatch data before fetching it again.
-    #[arg(long, default_value_t = 30)]
+    #[arg(long, env = "JW_CACHE_MINUTES", default_value_t = 30)]
     cache_minutes: u64,
+
+    /// Longest a page request may take, including a full JustWatch reload.
+    #[arg(long, env = "REQUEST_TIMEOUT_SECS", default_value_t = 120)]
+    request_timeout_secs: u64,
+
+    /// Seconds to wait for a connection to JustWatch.
+    #[arg(long, env = "JW_CONNECT_TIMEOUT_SECS", default_value_t = 10)]
+    jw_connect_timeout_secs: u64,
+
+    /// Seconds one JustWatch API call may take.
+    #[arg(long, env = "JW_TIMEOUT_SECS", default_value_t = 30)]
+    jw_timeout_secs: u64,
+
+    /// `app-version` header sent to JustWatch; change it if JustWatch starts
+    /// rejecting this client's version.
+    #[arg(long, env = "JW_APP_VERSION", default_value = jw::DEFAULT_APP_VERSION)]
+    jw_app_version: String,
 }
 
 impl Args {
@@ -63,6 +90,9 @@ impl Args {
             country: self.country.clone(),
             language: self.language.clone(),
             packages_override: self.packages.clone(),
+            app_version: self.jw_app_version.clone(),
+            connect_timeout: Duration::from_secs(self.jw_connect_timeout_secs),
+            timeout: Duration::from_secs(self.jw_timeout_secs),
         })?;
         match client.token_expires_in() {
             Some(Some(left)) => tracing::info!("JW_TOKEN expires in {} min", left.as_secs() / 60),
@@ -87,6 +117,7 @@ async fn main() -> Result<()> {
     let state = Arc::new(AppState {
         source: CachedSource::new(args.source()?, Duration::from_secs(args.cache_minutes * 60)),
         country: args.country,
+        request_timeout: Duration::from_secs(args.request_timeout_secs),
     });
 
     if let Some(out) = args.static_out {
@@ -96,8 +127,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", args.port)).await?;
-    tracing::info!("Open http://127.0.0.1:{}", args.port);
+    let addr = SocketAddr::new(args.host, args.port);
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    tracing::info!("Open http://{addr}");
     axum::serve(listener, web::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;

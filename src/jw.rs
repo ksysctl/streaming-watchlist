@@ -26,7 +26,10 @@ use crate::{
 
 const ENDPOINT: &str = "https://apis.justwatch.com/graphql";
 const SITE: &str = "https://www.justwatch.com";
-const IMAGES: &str = "https://images.justwatch.com";
+/// Where provider logos come from (also allowed by the page's CSP).
+pub const IMAGES: &str = "https://images.justwatch.com";
+/// The justwatch.com web client version the API expects to see.
+pub const DEFAULT_APP_VERSION: &str = "4.1.1-web-web";
 const PAGE_SIZE: u32 = 40;
 const MAX_PAGES: usize = 50;
 
@@ -37,6 +40,11 @@ pub struct Config {
     pub language: String,
     /// Short names ("nfx", "dnp", …) that replace "Mis Servicios" if set.
     pub packages_override: Vec<String>,
+    /// `app-version` header value.
+    pub app_version: String,
+    pub connect_timeout: Duration,
+    /// Per API call.
+    pub timeout: Duration,
 }
 
 pub struct Client {
@@ -45,14 +53,15 @@ pub struct Client {
     country: String,
     language: String,
     packages_override: Vec<String>,
+    app_version: String,
 }
 
 impl Client {
     pub fn new(config: Config) -> Result<Self> {
         let http = reqwest::Client::builder()
             .user_agent(concat!("streaming-watchlist/", env!("CARGO_PKG_VERSION")))
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
+            .connect_timeout(config.connect_timeout)
+            .timeout(config.timeout)
             .build()?;
         let token = config
             .token
@@ -72,6 +81,7 @@ impl Client {
             country: config.country,
             language: config.language,
             packages_override,
+            app_version: config.app_version,
         })
     }
 
@@ -218,7 +228,7 @@ impl Client {
         let mut req = self
             .http
             .post(ENDPOINT)
-            .header("app-version", "4.1.1-web-web");
+            .header("app-version", &self.app_version);
         if !self.token.is_empty() {
             req = req.bearer_auth(&self.token);
         }
@@ -553,6 +563,9 @@ mod tests {
             country: "CR".into(),
             language: "es".into(),
             packages_override: vec![],
+            app_version: DEFAULT_APP_VERSION.into(),
+            connect_timeout: Duration::from_secs(10),
+            timeout: Duration::from_secs(30),
         }
     }
 

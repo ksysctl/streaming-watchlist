@@ -19,21 +19,25 @@ use axum::{
 use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer, trace::TraceLayer};
 
 use crate::{
+    jw,
     report::{self, Report},
     source::{CachedSource, LibrarySource},
 };
 
-/// Longest a request may take, including a full JustWatch reload.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
-
 /// Inline styles only: no scripts, no third-party content but provider logos.
-const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
-     img-src https://images.justwatch.com; form-action 'self'; base-uri 'none'; \
-     frame-ancestors 'none'";
+fn content_security_policy() -> String {
+    format!(
+        "default-src 'none'; style-src 'unsafe-inline'; img-src {}; form-action 'self'; \
+         base-uri 'none'; frame-ancestors 'none'",
+        jw::IMAGES
+    )
+}
 
 pub struct AppState {
     pub source: CachedSource,
     pub country: String,
+    /// Longest a request may take, including a full JustWatch reload.
+    pub request_timeout: Duration,
 }
 
 #[derive(Template)]
@@ -88,15 +92,18 @@ pub fn router(state: Arc<AppState>) -> Router {
     let header = |name: HeaderName, value: &'static str| {
         SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value))
     };
+    let csp =
+        HeaderValue::from_str(&content_security_policy()).expect("the CSP is built from constants");
+    let request_timeout = state.request_timeout;
     Router::new()
         .route("/", get(index))
         .route("/refresh", post(refresh))
         .route("/healthz", get(healthz))
         .fallback(not_found)
         .with_state(state)
-        .layer(header(
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CONTENT_SECURITY_POLICY,
-            CONTENT_SECURITY_POLICY,
+            csp,
         ))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::X_FRAME_OPTIONS, "DENY"))
@@ -105,7 +112,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .layer(header(header::CACHE_CONTROL, "no-store"))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::GATEWAY_TIMEOUT,
-            REQUEST_TIMEOUT,
+            request_timeout,
         ))
         .layer(TraceLayer::new_for_http())
 }

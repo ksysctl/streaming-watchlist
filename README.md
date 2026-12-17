@@ -75,10 +75,17 @@ variables take precedence over values in `.env`.
 | `--country` | `JW_COUNTRY` | `CR` |
 | `--language` | `JW_LANGUAGE` | `es` |
 | `--packages` | `JW_PACKAGES` | Uses “Mis Servicios” unless given short names such as `nfx,dnp,prv` |
+| `--host` | `HOST` | `127.0.0.1`. Any other address exposes your viewing history to the network. |
 | `--port` | `PORT` | `3000` |
-| `--cache-minutes` | — | `30` |
+| `--cache-minutes` | `JW_CACHE_MINUTES` | `30` |
+| `--request-timeout-secs` | `REQUEST_TIMEOUT_SECS` | `120`. Longest a page request may take, including a full reload. |
+| `--jw-connect-timeout-secs` | `JW_CONNECT_TIMEOUT_SECS` | `10` |
+| `--jw-timeout-secs` | `JW_TIMEOUT_SECS` | `30`, per JustWatch API call |
+| `--jw-app-version` | `JW_APP_VERSION` | `4.1.1-web-web`. Change it if JustWatch starts rejecting this client's version. |
 | `--fixture` | — | Loads a local JSON library even if a token is set |
 | `--static` | — | Writes HTML to the given path and exits |
+
+Logging uses `RUST_LOG` (default `streaming_watchlist=info`).
 
 ## What it asks JustWatch
 

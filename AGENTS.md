@@ -15,12 +15,21 @@ that distinction before editing. Use existing tests and examples first.
 
 ## Keep the solution simple
 
-- Map JustWatch responses in `src/jw.rs`. Keep the shared data format in
-  `src/model.rs` compatible with `fixtures/demo.json`.
-- Put filtering, episode counts and provider grouping in `src/report.rs`.
+- Map JustWatch responses in `src/jw/` (`titles.rs`, `packages.rs`). Keep the
+  shared data format in `src/model/` compatible with `fixtures/demo.json`.
+- Put filtering, episode counts and provider grouping in `src/report/`.
   Use the Askama templates in `templates/` for presentation.
-- Keep CLI parsing, caching and output modes in `src/main.rs`. Reuse the
-  shared rendering path when changing both output modes.
+- Add new data sources as `LibrarySource` implementations in `src/source/`;
+  caching lives in `CachedSource` (`cached.rs`), not in callers.
+- Keep routes, HTTP headers and error pages in `src/web/`. Both output
+  modes render through `web::render_index`; reuse it.
+- Keep CLI parsing, source selection and output modes in `src/app/`;
+  `src/main.rs` only declares modules and calls `app::run`.
+- State-changing requests use POST and redirect (`/refresh`); `GET` routes
+  only read.
+- Each module is a folder with a `mod.rs` that declares its files and
+  re-exports what other modules use. Unit tests go in that module's `tests/`
+  subfolder.
 - Add dependencies or abstractions only when the task needs them.
 
 ## Keep the diff focused
@@ -37,7 +46,8 @@ fixtures and personal exports out of logs, patches and commits.
 For multi-step work, identify the observable outcome and how to check it.
 For a bug, reproduce it with a focused test before fixing it.
 
-- Run `cargo fmt --check` and `cargo test --locked` for Rust changes.
+- Run `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`
+  and `cargo test --locked` for Rust changes (CI runs the same).
 - For rendering changes, run
   `cargo run --locked -- --fixture fixtures/demo.json --static out-demo.html`
   and inspect the affected content. For server behavior, omit `--static out-demo.html`

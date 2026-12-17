@@ -1,23 +1,18 @@
 mod jw;
 mod model;
 mod report;
+mod source;
+mod web;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use anyhow::{Context, Result, bail};
-use askama::Template;
-use axum::{
-    Router,
-    extract::{Query, State},
-    http::StatusCode,
-    response::{Html, IntoResponse, Response},
-    routing::get,
-};
+use anyhow::{Result, bail};
 use clap::Parser;
-use moka::future::Cache;
-use serde::Deserialize;
 
-use crate::{model::Library, report::Report};
+use crate::{
+    source::{CachedSource, FixtureSource, LibrarySource},
+    web::AppState,
+};
 
 /// What I haven't watched yet on my JustWatch services, grouped by provider.
 #[derive(Parser)]
@@ -53,83 +48,28 @@ struct Args {
     cache_minutes: u64,
 }
 
-enum Source {
-    Fixture(PathBuf),
-    JustWatch(jw::Client),
-}
-
-impl Source {
-    async fn load(&self) -> Result<Library> {
-        match self {
-            Self::Fixture(path) => {
-                let text = tokio::fs::read_to_string(path)
-                    .await
-                    .with_context(|| format!("reading {}", path.display()))?;
-                serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
-            }
-            Self::JustWatch(client) => client.library().await,
+impl Args {
+    /// Factory: picks the library source from the arguments, so nothing
+    /// downstream needs to know which one it got.
+    fn source(&self) -> Result<Box<dyn LibrarySource>> {
+        if let Some(path) = &self.fixture {
+            return Ok(Box::new(FixtureSource::new(path.clone())));
         }
-    }
-
-    fn is_demo(&self) -> bool {
-        matches!(self, Self::Fixture(_))
-    }
-}
-
-#[derive(Template)]
-#[template(path = "index.html")]
-struct IndexPage<'a> {
-    report: &'a Report,
-    country: &'a str,
-    demo: bool,
-}
-
-#[derive(Template)]
-#[template(path = "error.html")]
-struct ErrorPage<'a> {
-    message: &'a str,
-}
-
-struct App {
-    source: Source,
-    country: String,
-    cache: Cache<(), Arc<Library>>,
-}
-
-impl App {
-    async fn render(&self, refresh: bool) -> Result<String> {
-        if refresh {
-            self.cache.invalidate(&()).await;
+        let Some(token) = self.token.clone() else {
+            bail!("Set JW_TOKEN in .env (see README), or pass --fixture <file>.");
+        };
+        let client = jw::Client::new(jw::Config {
+            token,
+            country: self.country.clone(),
+            language: self.language.clone(),
+            packages_override: self.packages.clone(),
+        })?;
+        match client.token_expires_in() {
+            Some(Some(left)) => tracing::info!("JW_TOKEN expires in {} min", left.as_secs() / 60),
+            Some(None) => tracing::warn!("JW_TOKEN has already expired; copy a fresh one"),
+            None => {}
         }
-        let lib = self
-            .cache
-            .try_get_with((), async { self.source.load().await.map(Arc::new) })
-            .await
-            .map_err(|e| anyhow::anyhow!("{e:#}"))?;
-        let report = report::build(&lib);
-        Ok(IndexPage {
-            report: &report,
-            country: &self.country,
-            demo: self.source.is_demo(),
-        }
-        .render()?)
-    }
-}
-
-#[derive(Deserialize)]
-struct PageQuery {
-    refresh: Option<String>,
-}
-
-async fn index(State(app): State<Arc<App>>, Query(q): Query<PageQuery>) -> Response {
-    match app.render(q.refresh.is_some()).await {
-        Ok(html) => Html(html).into_response(),
-        Err(err) => {
-            tracing::error!("{err:#}");
-            let message = format!("{err:#}");
-            let html = ErrorPage { message: &message }.render().unwrap_or(message);
-            (StatusCode::BAD_GATEWAY, Html(html)).into_response()
-        }
+        Ok(Box::new(client))
     }
 }
 
@@ -144,52 +84,47 @@ async fn main() -> Result<()> {
         .init();
     let args = Args::parse();
 
-    let source = match (args.fixture, args.token) {
-        (Some(path), _) => Source::Fixture(path),
-        (None, Some(token)) => {
-            let packages = args
-                .packages
-                .into_iter()
-                .filter(|p| !p.trim().is_empty())
-                .collect();
-            let client =
-                jw::Client::new(token, args.country.clone(), args.language.clone(), packages)?;
-            match client.token_expires_in() {
-                Some(Some(left)) => {
-                    tracing::info!("JW_TOKEN expires in {} min", left.as_secs() / 60)
-                }
-                Some(None) => tracing::warn!("JW_TOKEN has already expired; copy a fresh one"),
-                None => {}
-            }
-            Source::JustWatch(client)
-        }
-        (None, None) => bail!("Set JW_TOKEN in .env (see README), or pass --fixture <file>."),
-    };
-
-    let app = Arc::new(App {
-        source,
+    let state = Arc::new(AppState {
+        source: CachedSource::new(args.source()?, Duration::from_secs(args.cache_minutes * 60)),
         country: args.country,
-        cache: Cache::builder()
-            .time_to_live(Duration::from_secs(args.cache_minutes * 60))
-            .build(),
     });
 
     if let Some(out) = args.static_out {
-        let html = app.render(false).await?;
+        let html = web::render_index(&state, false).await?;
         tokio::fs::write(&out, html).await?;
         println!("Wrote {}", out.display());
         return Ok(());
     }
 
-    let addr = ("127.0.0.1", args.port);
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", args.port)).await?;
     tracing::info!("Open http://127.0.0.1:{}", args.port);
-    axum::serve(
-        listener,
-        Router::new().route("/", get(index)).with_state(app),
-    )
-    .await?;
+    axum::serve(listener, web::router(state))
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
     Ok(())
+}
+
+/// Ctrl+C, or SIGTERM from a service manager: finish open requests, then exit.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c().await.ok();
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => {
+                signal.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+    tracing::info!("Shutting down");
 }
 
 #[cfg(test)]

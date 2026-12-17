@@ -3,5 +3,5 @@
 {% block content %}
 <h1>Couldn't load your JustWatch data</h1>
 <pre>{{ message }}</pre>
-<p><a href="/?refresh=1">Try again</a></p>
+<form method="post" action="/refresh"><button type="submit">Try again</button></form>
 {% endblock %}

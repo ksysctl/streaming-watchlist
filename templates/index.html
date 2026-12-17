@@ -3,7 +3,9 @@
 <header>
   <h1>Not watched yet</h1>
   <span class="meta">My services · {{ country }}</span>
-  <a href="/?refresh=1">Refresh</a>
+  {% if live %}
+  <form method="post" action="/refresh"><button type="submit">Refresh</button></form>
+  {% endif %}
 </header>
 
 {% if demo %}

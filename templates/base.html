@@ -21,7 +21,9 @@
   header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
   h1 { font-size: 22px; margin: 0; }
   header .meta { color: var(--muted); }
-  header a { margin-left: auto; color: var(--accent); text-decoration: none; }
+  header form { margin-left: auto; }
+  button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+  button:hover, button:focus-visible { text-decoration: underline; }
   .banner { background: var(--chip); border-left: 3px solid var(--accent);
             padding: 8px 12px; margin-bottom: 20px; border-radius: 4px; }
   .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }

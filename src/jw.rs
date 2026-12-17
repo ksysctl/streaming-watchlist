@@ -9,14 +9,20 @@
 //! validation messages (`tvShowTracking` for "Seguimiento de series",
 //! `settings.selectedPackages` for "Mis Servicios").
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    sync::Arc,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use crate::model::{Kind, Library, Monetization, Offer, Origin, Provider, Season, Title};
+use crate::{
+    model::{Kind, Library, Monetization, Offer, Origin, Provider, Season, Title},
+    source::{BoxFuture, LibrarySource},
+};
 
 const ENDPOINT: &str = "https://apis.justwatch.com/graphql";
 const SITE: &str = "https://www.justwatch.com";
@@ -24,32 +30,47 @@ const IMAGES: &str = "https://images.justwatch.com";
 const PAGE_SIZE: u32 = 40;
 const MAX_PAGES: usize = 50;
 
+/// What the client needs to know about the account (a parameter object).
+pub struct Config {
+    pub token: String,
+    pub country: String,
+    pub language: String,
+    /// Short names ("nfx", "dnp", …) that replace "Mis Servicios" if set.
+    pub packages_override: Vec<String>,
+}
+
 pub struct Client {
     http: reqwest::Client,
     token: String,
     country: String,
     language: String,
-    /// Short names ("nfx", "dnp", …) that replace "Mis Servicios" if set.
     packages_override: Vec<String>,
 }
 
 impl Client {
-    pub fn new(
-        token: String,
-        country: String,
-        language: String,
-        packages_override: Vec<String>,
-    ) -> Result<Self> {
+    pub fn new(config: Config) -> Result<Self> {
         let http = reqwest::Client::builder()
-            .user_agent("streaming-watchlist/0.1")
+            .user_agent(concat!("streaming-watchlist/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             .build()?;
-        let token = token.trim().trim_start_matches("Bearer ").trim().to_owned();
+        let token = config
+            .token
+            .trim()
+            .trim_start_matches("Bearer ")
+            .trim()
+            .to_owned();
+        let packages_override = config
+            .packages_override
+            .into_iter()
+            .map(|p| p.trim().to_owned())
+            .filter(|p| !p.is_empty())
+            .collect();
         Ok(Self {
             http,
             token,
-            country,
-            language,
+            country: config.country,
+            language: config.language,
             packages_override,
         })
     }
@@ -123,10 +144,7 @@ impl Client {
                 self.country
             );
         }
-        Ok(packages
-            .into_iter()
-            .map(RawPackage::into_provider)
-            .collect())
+        Ok(packages.into_iter().map(Provider::from).collect())
     }
 
     /// "Mis listas" → Watchlist: movies and shows.
@@ -253,6 +271,12 @@ impl Client {
     }
 }
 
+impl LibrarySource for Client {
+    fn load(&self) -> BoxFuture<'_, Result<Arc<Library>>> {
+        Box::pin(async { self.library().await.map(Arc::new) })
+    }
+}
+
 fn expired_message() -> &'static str {
     "JustWatch rejected the token (missing or expired). Copy a fresh one into JW_TOKEN \
      (see README → Getting the token), then press Refresh."
@@ -362,12 +386,13 @@ struct RawPackage {
     icon: Option<String>,
 }
 
-impl RawPackage {
-    fn into_provider(self) -> Provider {
-        Provider {
-            id: self.package_id,
-            name: self.clear_name,
-            icon_url: self.icon.map(|i| {
+/// Adapts JustWatch's package shape to the app's [`Provider`].
+impl From<RawPackage> for Provider {
+    fn from(p: RawPackage) -> Self {
+        Self {
+            id: p.package_id,
+            name: p.clear_name,
+            icon_url: p.icon.map(|i| {
                 format!(
                     "{IMAGES}{}",
                     i.replace("{profile}", "s100").replace("{format}", "png")
@@ -522,6 +547,15 @@ impl RawTitle {
 mod tests {
     use super::*;
 
+    pub(super) fn test_config(token: String) -> Config {
+        Config {
+            token,
+            country: "CR".into(),
+            language: "es".into(),
+            packages_override: vec![],
+        }
+    }
+
     #[test]
     fn maps_a_show_with_unreleased_season() {
         let raw: RawTitle = serde_json::from_value(json!({
@@ -579,7 +613,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_secs();
-        let client = |t: String| Client::new(t, "CR".into(), "es".into(), vec![]).unwrap();
+        let client = |t: String| Client::new(test_config(t)).unwrap();
         assert!(matches!(
             client(token(now + 600)).token_expires_in(),
             Some(Some(_))
@@ -603,7 +637,7 @@ mod live {
     #[tokio::test]
     #[ignore = "calls apis.justwatch.com"]
     async fn live_queries_are_valid() {
-        let client = Client::new(String::new(), "CR".into(), "es".into(), vec![]).unwrap();
+        let client = Client::new(tests::test_config(String::new())).unwrap();
         let vars = json!({ "first": 1, "after": null, "viewType": "CONTINUE_WATCHING" });
         for (op, q) in [
             ("GetWatchlist", watchlist_query()),

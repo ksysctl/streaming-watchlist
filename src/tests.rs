@@ -1,11 +1,18 @@
 use super::*;
-use axum::body::to_bytes;
+use askama::Template;
+use axum::{
+    body::{Body, to_bytes},
+    http::{Method, Request, StatusCode, header},
+};
+use tower::ServiceExt;
 
-fn fixture_app(path: &str) -> Arc<App> {
-    Arc::new(App {
-        source: Source::Fixture(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path)),
+use crate::{model::Library, web::IndexPage};
+
+fn fixture_state(path: &str) -> Arc<AppState> {
+    let fixture = FixtureSource::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path));
+    Arc::new(AppState {
+        source: CachedSource::new(Box::new(fixture), Duration::from_secs(60)),
         country: "CR".into(),
-        cache: Cache::new(1),
     })
 }
 
@@ -16,52 +23,88 @@ fn empty_library() -> Library {
     }
 }
 
-async fn request(app: Arc<App>, refresh: Option<String>) -> (StatusCode, String) {
-    let response = index(State(app), Query(PageQuery { refresh })).await;
-    assert_eq!(
-        response.headers()["content-type"],
-        "text/html; charset=utf-8"
-    );
+async fn send(
+    state: &Arc<AppState>,
+    method: Method,
+    uri: &str,
+) -> (StatusCode, header::HeaderMap, String) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .body(Body::empty())
+        .unwrap();
+    let response = web::router(state.clone()).oneshot(request).await.unwrap();
     let status = response.status();
+    let headers = response.headers().clone();
     let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
-    (status, String::from_utf8(body.to_vec()).unwrap())
+    (status, headers, String::from_utf8(body.to_vec()).unwrap())
+}
+
+async fn get_page(state: &Arc<AppState>) -> (StatusCode, String) {
+    let (status, headers, body) = send(state, Method::GET, "/").await;
+    assert_eq!(headers[header::CONTENT_TYPE], "text/html; charset=utf-8");
+    (status, body)
 }
 
 #[tokio::test]
 async fn refresh_replaces_cached_library_for_subsequent_requests() {
-    let app = fixture_app("fixtures/demo.json");
-    app.cache.insert((), Arc::new(empty_library())).await;
+    let state = fixture_state("fixtures/demo.json");
+    state
+        .source
+        .cache
+        .insert((), Arc::new(empty_library()))
+        .await;
 
-    let (status, cached) = request(app.clone(), None).await;
+    let (status, cached) = get_page(&state).await;
     assert_eq!(status, StatusCode::OK);
     assert!(cached.contains("Nothing left to watch"));
 
-    let (status, refreshed) = request(app.clone(), Some("1".into())).await;
+    let (status, headers, _) = send(&state, Method::POST, "/refresh").await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(headers[header::LOCATION], "/");
+
+    let (status, refreshed) = get_page(&state).await;
     assert_eq!(status, StatusCode::OK);
     assert!(refreshed.contains("Arcane"));
-    assert!(!app.cache.get(&()).await.unwrap().titles.is_empty());
-    assert_eq!(request(app, None).await.1, refreshed);
+    assert!(!state.source.cache.get(&()).await.unwrap().titles.is_empty());
+    assert_eq!(get_page(&state).await.1, refreshed);
+}
+
+#[tokio::test]
+async fn refresh_is_not_triggered_by_get() {
+    let state = fixture_state("fixtures/demo.json");
+    state
+        .source
+        .cache
+        .insert((), Arc::new(empty_library()))
+        .await;
+    let (status, _, _) = send(&state, Method::GET, "/refresh").await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    let (_, _, html) = send(&state, Method::GET, "/?refresh=1").await;
+    assert!(html.contains("Nothing left to watch"));
 }
 
 #[tokio::test]
 async fn invalid_fixture_returns_retry_page_without_caching_failure() {
     // A readable file that is deliberately not JSON.
-    let app = fixture_app("Cargo.toml");
-    let (status, html) = request(app.clone(), None).await;
+    let state = fixture_state("Cargo.toml");
+    let (status, html) = get_page(&state).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert!(html.contains("Couldn't load your JustWatch data"));
     assert!(html.contains("parsing"));
-    assert!(html.contains(r#"href="/?refresh=1">Try again</a>"#));
-    assert!(app.cache.get(&()).await.is_none());
+    assert!(html.contains(
+        r#"<form method="post" action="/refresh"><button type="submit">Try again</button></form>"#
+    ));
+    assert!(state.source.cache.get(&()).await.is_none());
 }
 
 #[tokio::test]
 async fn demo_page_groups_titles_and_shows_progress() {
-    let (status, html) = request(fixture_app("fixtures/demo.json"), None).await;
+    let (status, html) = get_page(&fixture_state("fixtures/demo.json")).await;
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains("Demo data from a fixture file"));
     assert!(html.contains("My services · CR"));
-    assert!(html.contains(r#"href="/?refresh=1">Refresh</a>"#));
+    assert!(html.contains(r#"<form method="post" action="/refresh">"#));
     let netflix = html
         .split("</section>")
         .find(|s| s.contains("Netflix"))
@@ -76,12 +119,46 @@ async fn demo_page_groups_titles_and_shows_progress() {
     assert!(html.contains("<footer>1 unwatched title"));
 }
 
+#[tokio::test]
+async fn responses_carry_security_headers() {
+    let state = fixture_state("fixtures/demo.json");
+    for uri in ["/", "/healthz", "/missing"] {
+        let (_, headers, _) = send(&state, Method::GET, uri).await;
+        let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+        assert!(csp.contains("default-src 'none'"), "{uri}: {csp}");
+        assert!(csp.contains("frame-ancestors 'none'"), "{uri}: {csp}");
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
+        assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY", "{uri}");
+        assert_eq!(headers[header::REFERRER_POLICY], "no-referrer", "{uri}");
+        assert_eq!(headers[header::CACHE_CONTROL], "no-store", "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn health_check_and_unknown_routes() {
+    let state = fixture_state("does-not-exist.json");
+    let (status, _, body) = send(&state, Method::GET, "/healthz").await;
+    assert_eq!((status, body.as_str()), (StatusCode::OK, "ok"));
+    let (status, _, _) = send(&state, Method::GET, "/missing").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn static_export_has_no_refresh_form() {
+    let html = web::render_index(&fixture_state("fixtures/demo.json"), false)
+        .await
+        .unwrap();
+    assert!(html.contains("Arcane"));
+    assert!(!html.contains("<form"));
+}
+
 #[test]
 fn empty_account_hides_demo_banner_provider_cards_and_footer() {
     let html = IndexPage {
         report: &report::build(&empty_library()),
         country: "US",
         demo: false,
+        live: true,
     }
     .render()
     .unwrap();
@@ -106,6 +183,7 @@ fn linked_title_escapes_markup_and_quotes_in_attributes() {
         report: &report::build(&library),
         country: "CR",
         demo: false,
+        live: true,
     }
     .render()
     .unwrap();

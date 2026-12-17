@@ -14,6 +14,17 @@ that isn't on any of your services, is left out (the footer says how many).
 Rust, one binary, no database: `axum` + `askama` + `reqwest`. The data is kept
 in memory for 30 minutes; use **Refresh** on the page to reload it.
 
+| Route | What it does |
+|---|---|
+| `GET /` | The page, from cached data |
+| `POST /refresh` | Drops the cache and redirects to `/` (what **Refresh** sends) |
+| `GET /healthz` | Returns `ok` without contacting JustWatch |
+
+Every response is sent with `Cache-Control: no-store` and a strict
+Content-Security-Policy (no scripts). Ctrl+C or SIGTERM lets open requests
+finish before the server exits. Set `RUST_LOG=streaming_watchlist=info,tower_http=debug`
+to log each request.
+
 ## Try the demo
 
 Install a current stable Rust toolchain with Cargo and Rust 2024 support.
@@ -86,6 +97,7 @@ Run the local checks and render the demo page.
 
 ```sh
 cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 cargo run --locked -- --fixture fixtures/demo.json --static out-demo.html
 ```
@@ -103,6 +115,9 @@ cargo test -- --ignored live_queries_are_valid
 |---|---|
 | `src/model.rs` | Normalized data (`Library`), also the `--fixture` JSON format |
 | `src/report.rs` | What counts as unwatched, and grouping by provider (unit-tested) |
-| `src/jw.rs` | JustWatch GraphQL client |
-| `src/main.rs` | CLI, cache, web server, static export |
+| `src/source.rs` | `LibrarySource` (Strategy): fixture file or JustWatch, and `CachedSource` (Proxy) that caches either |
+| `src/jw.rs` | JustWatch GraphQL client; adapts its responses to `model.rs` |
+| `src/web.rs` | Routes, error page, security headers, shared page rendering |
+| `src/main.rs` | CLI, choosing the source (Factory), static export, graceful shutdown |
+| `src/tests.rs` | HTTP-level tests through the router |
 | `templates/` | The page |

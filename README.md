@@ -118,13 +118,17 @@ cargo test -- --ignored live_queries_are_valid
 
 ## Layout
 
-| File | Role |
+Each module is a folder under `src/`, with its unit tests in a `tests/`
+subfolder next to the code they cover.
+
+| Path | Role |
 |---|---|
-| `src/model.rs` | Normalized data (`Library`), also the `--fixture` JSON format |
-| `src/report.rs` | What counts as unwatched, and grouping by provider (unit-tested) |
-| `src/source.rs` | `LibrarySource` (Strategy): fixture file or JustWatch, and `CachedSource` (Proxy) that caches either |
-| `src/jw.rs` | JustWatch GraphQL client; adapts its responses to `model.rs` |
-| `src/web.rs` | Routes, error page, security headers, shared page rendering |
-| `src/main.rs` | CLI, choosing the source (Factory), static export, graceful shutdown |
-| `src/tests.rs` | HTTP-level tests through the router |
+| `src/main.rs` | Entry point only: declares the modules and calls `app::run` |
+| `src/app/` | `args.rs` (CLI and choosing the source, Factory), `mod.rs` (static export or server), `shutdown.rs` (graceful shutdown) |
+| `src/model/` | Normalized data (`Library`, `Title`, `Offer`, `Provider`), also the `--fixture` JSON format |
+| `src/report/` | What counts as unwatched (`item.rs`) and grouping by provider (`groups.rs`) |
+| `src/source/` | `LibrarySource` (Strategy): `fixture.rs`, and `cached.rs` with `CachedSource` (Proxy), which caches either |
+| `src/jw/` | JustWatch GraphQL client: `client.rs` (account calls), `graphql.rs` (requests, paging), `queries.rs`, `token.rs`, and `packages.rs`/`titles.rs`, which adapt responses to `model` |
+| `src/web/` | `routes.rs` (router, security headers), `handlers.rs`, `pages.rs` (shared page rendering), `error.rs`, `state.rs` |
+| `src/*/tests/` | Unit tests per module; `src/web/tests/` sends HTTP requests through the router |
 | `templates/` | The page |

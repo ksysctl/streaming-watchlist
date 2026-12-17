@@ -15,17 +15,21 @@ that distinction before editing. Use existing tests and examples first.
 
 ## Keep the solution simple
 
-- Map JustWatch responses in `src/jw.rs`. Keep the shared data format in
-  `src/model.rs` compatible with `fixtures/demo.json`.
-- Put filtering, episode counts and provider grouping in `src/report.rs`.
+- Map JustWatch responses in `src/jw/` (`titles.rs`, `packages.rs`). Keep the
+  shared data format in `src/model/` compatible with `fixtures/demo.json`.
+- Put filtering, episode counts and provider grouping in `src/report/`.
   Use the Askama templates in `templates/` for presentation.
-- Add new data sources as `LibrarySource` implementations in `src/source.rs`;
-  caching lives in `CachedSource` there, not in callers.
-- Keep routes, HTTP headers and error pages in `src/web.rs`. Both output
+- Add new data sources as `LibrarySource` implementations in `src/source/`;
+  caching lives in `CachedSource` (`cached.rs`), not in callers.
+- Keep routes, HTTP headers and error pages in `src/web/`. Both output
   modes render through `web::render_index`; reuse it.
-- Keep CLI parsing, source selection and output modes in `src/main.rs`.
+- Keep CLI parsing, source selection and output modes in `src/app/`;
+  `src/main.rs` only declares modules and calls `app::run`.
 - State-changing requests use POST and redirect (`/refresh`); `GET` routes
   only read.
+- Each module is a folder with a `mod.rs` that declares its files and
+  re-exports what other modules use. Unit tests go in that module's `tests/`
+  subfolder.
 - Add dependencies or abstractions only when the task needs them.
 
 ## Keep the diff focused

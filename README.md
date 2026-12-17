@@ -75,7 +75,7 @@ variables take precedence over values in `.env`.
 | `--country` | `JW_COUNTRY` | `CR` |
 | `--language` | `JW_LANGUAGE` | `es` |
 | `--packages` | `JW_PACKAGES` | Uses “Mis Servicios” unless given short names such as `nfx,dnp,prv` |
-| `--host` | `HOST` | `127.0.0.1`. Any other address exposes your viewing history to the network. |
+| `--host` | `JW_HOST` | `127.0.0.1`. Any other address exposes your viewing history to the network. |
 | `--port` | `PORT` | `3000` |
 | `--cache-minutes` | `JW_CACHE_MINUTES` | `30` |
 | `--request-timeout-secs` | `REQUEST_TIMEOUT_SECS` | `120`. Longest a page request may take, including a full reload. |

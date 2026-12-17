@@ -41,8 +41,9 @@ pub(super) struct Args {
     pub(super) static_out: Option<PathBuf>,
 
     /// Address to listen on. Anything but localhost exposes your viewing
-    /// history to the network.
-    #[arg(long, env = "HOST", default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
+    /// history to the network. Read from `JW_HOST`, not the generic `HOST`
+    /// many shells export, so only an explicit setting widens it.
+    #[arg(long, env = "JW_HOST", default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
     pub(super) host: IpAddr,
 
     #[arg(long, env = "PORT", default_value_t = 3000)]

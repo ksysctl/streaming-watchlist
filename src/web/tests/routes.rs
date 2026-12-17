@@ -1,8 +1,15 @@
 //! Security headers, health check and unknown routes.
 
+use std::{sync::Arc, time::Duration};
+
 use axum::http::{Method, StatusCode, header};
 
 use super::{fixture_state, send};
+use crate::{
+    model::Library,
+    source::{BoxFuture, CachedSource, LibrarySource},
+    web::AppState,
+};
 
 #[tokio::test]
 async fn responses_carry_security_headers() {
@@ -30,4 +37,27 @@ async fn health_check_and_unknown_routes() {
     assert_eq!((status, body.as_str()), (StatusCode::OK, "ok"));
     let (status, _, _) = send(&state, Method::GET, "/missing").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// A source whose load never finishes.
+struct StalledSource;
+
+impl LibrarySource for StalledSource {
+    fn load(&self) -> BoxFuture<'_, anyhow::Result<Arc<Library>>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+#[tokio::test]
+async fn gateway_timeout_carries_security_headers() {
+    let state = Arc::new(AppState {
+        source: CachedSource::new(Box::new(StalledSource), Duration::from_secs(60)),
+        country: "CR".into(),
+        request_timeout: Duration::from_millis(50),
+    });
+    let (status, headers, _) = send(&state, Method::GET, "/").await;
+    assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert!(headers.contains_key(header::CONTENT_SECURITY_POLICY));
 }

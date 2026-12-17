@@ -37,6 +37,11 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/healthz", get(healthz))
         .fallback(not_found)
         .with_state(state)
+        // Innermost, so its 504 still gets the headers below.
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::GATEWAY_TIMEOUT,
+            request_timeout,
+        ))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CONTENT_SECURITY_POLICY,
             csp,
@@ -46,9 +51,5 @@ pub fn router(state: Arc<AppState>) -> Router {
         .layer(header(header::REFERRER_POLICY, "no-referrer"))
         // The page lists personal viewing history: never store it.
         .layer(header(header::CACHE_CONTROL, "no-store"))
-        .layer(TimeoutLayer::with_status_code(
-            StatusCode::GATEWAY_TIMEOUT,
-            request_timeout,
-        ))
         .layer(TraceLayer::new_for_http())
 }

@@ -14,22 +14,34 @@ that isn't on any of your services, is left out (the footer says how many).
 Rust, one binary, no database: `axum` + `askama` + `reqwest`. The data is kept
 in memory for 30 minutes; use **Refresh** on the page to reload it.
 
-## Run
+## Try the demo
+
+Install a current stable Rust toolchain with Cargo and Rust 2024 support.
+From the repository root, run the sample library without a JustWatch account.
 
 ```sh
-cargo run -- --fixture fixtures/demo.json         # demo data, no account needed
-cp .env.example .env                              # then fill in JW_TOKEN
-cargo run --release                               # http://127.0.0.1:3000
-cargo run --release -- --static out.html          # write one HTML file and exit
+cargo run --locked -- --fixture fixtures/demo.json
 ```
 
-Options: `--country` (default `CR`), `--language` (`es`), `--packages`,
-`--port` (`3000`), `--cache-minutes` (`30`). Each one can also be set in `.env`.
+Open <http://127.0.0.1:3000>. Press Ctrl+C to stop the server.
 
-## Getting the token
+## Use your JustWatch account
 
-JustWatch has no official API. This app sends the same GraphQL requests
-justwatch.com does, using your session token:
+Create a local configuration file if you don't already have one.
+
+```sh
+cp -n .env.example .env
+```
+
+Set `JW_TOKEN` as described below, then run `cargo run --release`.
+The server listens on localhost. To save a snapshot instead, run
+`cargo run --release -- --static out.html`. This overwrites the output file
+and exits. Keep snapshots private if they contain your viewing history.
+
+### Getting the token
+
+This app uses the JustWatch website's GraphQL endpoint and your browser
+session. Treat the token like a password. Keep it out of commits and logs.
 
 1. Log in at <https://www.justwatch.com/cr>, open DevTools → **Network**, and
    filter by `graphql`.
@@ -37,10 +49,25 @@ justwatch.com does, using your session token:
    Copy the value without the `Bearer ` prefix (the prefix is also accepted).
 3. Paste it into `.env` as `JW_TOKEN=...`.
 
-Exporting a HAR doesn't work for this: Chrome's export removes the
-`authorization` header. The token expires; at startup the app logs how many
-minutes are left. When it expires, the page says so: copy a new one and
-press Refresh.
+When the token includes an expiry time, the app reports it at startup.
+If it expires, replace `JW_TOKEN` in `.env` and restart the server.
+**Refresh** reloads the library using the current session.
+
+## Configuration
+
+Command-line flags override environment variables. Existing environment
+variables take precedence over values in `.env`.
+
+| Flag | Environment | Default or behavior |
+|---|---|---|
+| `--token` | `JW_TOKEN` | Required for live data. Prefer `.env` to keep the token out of shell history. |
+| `--country` | `JW_COUNTRY` | `CR` |
+| `--language` | `JW_LANGUAGE` | `es` |
+| `--packages` | `JW_PACKAGES` | Uses “Mis Servicios” unless given short names such as `nfx,dnp,prv` |
+| `--port` | `PORT` | `3000` |
+| `--cache-minutes` | — | `30` |
+| `--fixture` | — | Loads a local JSON library even if a token is set |
+| `--static` | — | Writes HTML to the given path and exits |
 
 ## What it asks JustWatch
 
@@ -51,8 +78,20 @@ press Refresh.
 | Seguimiento de series | `tvShowTracking(viewType: CONTINUE_WATCHING / NOT_STARTED)`; `CAUGHT_UP` is skipped |
 | Seen state | `Movie.seenlistEntry`, `Season.seenState { seenEpisodeCount releasedEpisodeCount }` |
 
-Episodes that haven't aired yet aren't counted as "left". If JustWatch changes
-its API, this checks the queries are still valid without a token:
+Episodes that haven't aired yet aren't counted as "left".
+
+## Development
+
+Run the local checks and render the demo page.
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo run --locked -- --fixture fixtures/demo.json --static out-demo.html
+```
+
+Open `out-demo.html` to inspect the result. The optional query validation
+test contacts JustWatch without a session token.
 
 ```sh
 cargo test -- --ignored live_queries_are_valid

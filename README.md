@@ -8,6 +8,8 @@ One page showing what you haven't watched yet on **your JustWatch services**
   episodes left. If one season is left, you see how many episodes; if several
   are left, you see which seasons. Series that are "Puesto al día" are hidden.
 
+![Main view: unwatched titles grouped by provider](docs/screenshot.png)
+
 Only subscription or free offers count. A title you can only rent or buy, or
 that isn't on any of your services, is left out (the footer says how many).
 

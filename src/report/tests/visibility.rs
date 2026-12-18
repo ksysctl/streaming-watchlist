@@ -31,5 +31,30 @@ fn only_my_services_and_subscription_offers_count() {
         ),
     ]));
     assert!(r.groups.is_empty());
-    assert_eq!(r.elsewhere, 2);
+    let names: Vec<_> = r.other_movies.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, ["other-service", "rent-only"]);
+    assert!(r.other_shows.is_empty());
+}
+
+#[test]
+fn unwatched_shows_off_my_services_are_listed_separately() {
+    let r = build(&lib(vec![
+        show(
+            "not-started",
+            vec![season(1, 8, 0)],
+            vec![offer(999, Monetization::Flatrate)],
+        ),
+        show(
+            "in-progress",
+            vec![season(1, 8, 3)],
+            vec![offer(8, Monetization::Buy)],
+        ),
+        show("caught-up", vec![season(1, 8, 8)], vec![]),
+        movie("seen", true, vec![]),
+    ]));
+    assert!(r.groups.is_empty());
+    assert!(r.other_movies.is_empty());
+    let names: Vec<_> = r.other_shows.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, ["in-progress", "not-started"]);
+    assert_eq!(r.other_shows[0].detail, "S1 · 5 episodes left");
 }

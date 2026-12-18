@@ -29,6 +29,8 @@
       "offers": [ {"provider_id":119,"monetization":"FLATRATE"} ] },
     { "id": "tm3", "name": "Inside Out 2", "year": 2024, "kind": "movie", "origin": "watchlist", "seen": false,
       "offers": [ {"provider_id":337,"monetization":"FLATRATE"} ] },
+    { "id": "tm5", "name": "Past Lives", "year": 2023, "kind": "movie", "origin": "watchlist", "seen": false,
+      "offers": [ {"provider_id":119,"monetization":"RENT"} ] },
     { "id": "tm4", "name": "The Batman", "year": 2022, "kind": "movie", "origin": "watchlist", "seen": false,
       "offers": [ {"provider_id":1899,"monetization":"FLATRATE"}, {"provider_id":119,"monetization":"FLATRATE"} ] },
     { "id": "tss2", "name": "Arcane", "year": 2021, "kind": "show", "origin": "tracking",

@@ -10,8 +10,9 @@ One page showing what you haven't watched yet on **your JustWatch services**
 
 ![Main view: unwatched titles grouped by provider](docs/screenshot.png)
 
-Only subscription or free offers count. A title you can only rent or buy, or
-that isn't on any of your services, is left out (the footer says how many).
+Only subscription or free offers count. Unwatched titles you can only rent or
+buy, or that aren't on any of your services, are listed in two separate boxes
+at the end: **Movies not on your services** and **Series not on your services**.
 
 Rust, one binary, no database: `axum` + `askama` + `reqwest`. The data is kept
 in memory for 30 minutes; use **Refresh** on the page to reload it.

@@ -14,6 +14,10 @@ Only subscription or free offers count. Unwatched titles you can only rent or
 buy, or that aren't on any of your services, are listed in two separate boxes
 at the end: **Movies not on your services** and **Series not on your services**.
 
+Everything is shown by default. Untick a provider, or either of those two
+boxes, at the top of the page to hide it. This also works in the static export.
+The choice isn't saved: **Refresh** can reset it.
+
 Rust, one binary, no database: `axum` + `askama` + `reqwest`. The data is kept
 in memory for 30 minutes; use **Refresh** on the page to reload it.
 

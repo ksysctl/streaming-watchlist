@@ -47,9 +47,30 @@
     {% endif %}
   </section>
 {% endfor %}
-</div>
 
-{% if report.elsewhere > 0 %}
-<footer>{{ report.elsewhere }} unwatched title(s) are not included in any of your services and are not shown.</footer>
+{% if !report.other_movies.is_empty() %}
+  <section class="other">
+    <h2>Movies not on your services <span class="count">{{ report.other_movies.len() }}</span></h2>
+    <ul>
+      {% for it in report.other_movies %}
+      <li>{% include "item_name.html" %}</li>
+      {% endfor %}
+    </ul>
+  </section>
 {% endif %}
+
+{% if !report.other_shows.is_empty() %}
+  <section class="other">
+    <h2>Series not on your services <span class="count">{{ report.other_shows.len() }}</span></h2>
+    <ul>
+      {% for it in report.other_shows %}
+      <li>
+        {% include "item_name.html" %}
+        <span class="detail{% if it.started %} started{% endif %}">{{ it.detail }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+</div>
 {% endblock %}

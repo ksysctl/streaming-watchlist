@@ -8,8 +8,10 @@ use crate::model::{Kind, Library, Provider};
 #[derive(Debug)]
 pub struct Report {
     pub groups: Vec<ProviderGroup>,
-    /// Unwatched titles that are on none of "Mis Servicios".
-    pub elsewhere: usize,
+    /// Unwatched movies that are on none of "Mis Servicios".
+    pub other_movies: Vec<Item>,
+    /// Unwatched shows that are on none of "Mis Servicios".
+    pub other_shows: Vec<Item>,
 }
 
 #[derive(Debug)]
@@ -37,7 +39,8 @@ pub fn build(lib: &Library) -> Report {
         .collect();
 
     let mut seen_ids = HashSet::new();
-    let mut elsewhere = 0;
+    let mut other_movies = Vec::new();
+    let mut other_shows = Vec::new();
 
     for title in &lib.titles {
         // The same title can be in "Mis listas" and in "Seguimiento de series".
@@ -66,23 +69,36 @@ pub fn build(lib: &Library) -> Report {
             placed = true;
         }
         if !placed {
-            elsewhere += 1;
+            match title.kind {
+                Kind::Show => other_shows.push(item),
+                Kind::Movie => other_movies.push(item),
+            }
         }
     }
 
     for group in &mut groups {
-        // Shows in progress first, then not started; alphabetical within each.
-        group.shows.sort_by(|a, b| {
-            b.started
-                .cmp(&a.started)
-                .then_with(|| sort_key(a).cmp(&sort_key(b)))
-        });
+        sort_shows(&mut group.shows);
         group.movies.sort_by_key(sort_key);
     }
     groups.retain(|g| g.count() > 0);
     groups.sort_by_key(|g| g.provider.name.to_lowercase());
+    sort_shows(&mut other_shows);
+    other_movies.sort_by_key(sort_key);
 
-    Report { groups, elsewhere }
+    Report {
+        groups,
+        other_movies,
+        other_shows,
+    }
+}
+
+/// Shows in progress first, then not started; alphabetical within each.
+fn sort_shows(shows: &mut [Item]) {
+    shows.sort_by(|a, b| {
+        b.started
+            .cmp(&a.started)
+            .then_with(|| sort_key(a).cmp(&sort_key(b)))
+    });
 }
 
 fn sort_key(item: &Item) -> String {

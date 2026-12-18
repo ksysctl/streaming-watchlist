@@ -27,8 +27,19 @@ async fn demo_page_groups_titles_and_shows_progress() {
     assert!(netflix.contains(r#"class="detail started">S2 · 4 episodes left"#));
     assert_eq!(html.matches("The Batman").count(), 2);
     assert!(!html.contains("Oppenheimer"));
-    assert!(!html.contains("Severance"));
-    assert!(html.contains("<footer>1 unwatched title"));
+    let other_movies = html
+        .split("</section>")
+        .find(|s| s.contains("Movies not on your services"))
+        .unwrap();
+    assert!(other_movies.contains("Past Lives"));
+    assert!(!other_movies.contains("Severance"));
+    let other_shows = html
+        .split("</section>")
+        .find(|s| s.contains("Series not on your services"))
+        .unwrap();
+    assert!(other_shows.contains(r#"class="detail started">S2 · 7 episodes left"#));
+    assert_eq!(html.matches("Severance").count(), 1);
+    assert_eq!(html.matches("Past Lives").count(), 1);
 }
 
 #[tokio::test]
@@ -41,7 +52,7 @@ async fn static_export_has_no_refresh_form() {
 }
 
 #[test]
-fn empty_account_hides_demo_banner_provider_cards_and_footer() {
+fn empty_account_hides_demo_banner_and_all_cards() {
     let html = IndexPage {
         report: &report::build(&empty_library()),
         country: "US",
@@ -54,7 +65,7 @@ fn empty_account_hides_demo_banner_provider_cards_and_footer() {
     assert!(html.contains("Nothing left to watch"));
     assert!(!html.contains("Demo data"));
     assert!(!html.contains("<section>"));
-    assert!(!html.contains("<footer>"));
+    assert!(!html.contains("not on your services"));
 }
 
 #[test]

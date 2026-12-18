@@ -1,4 +1,14 @@
 {% extends "base.html" %}
+{% block head %}
+{# The CSP allows no scripts, so the filter checkboxes work through :has(). #}
+<style>
+  {% for g in report.groups %}
+  main:has(#show-provider-{{ g.provider.id }}:not(:checked)) #provider-{{ g.provider.id }} { display: none; }
+  {% endfor %}
+  main:has(#show-other-movies:not(:checked)) #other-movies,
+  main:has(#show-other-shows:not(:checked)) #other-shows { display: none; }
+</style>
+{% endblock %}
 {% block content %}
 <header>
   <h1>Not watched yet</h1>
@@ -16,9 +26,31 @@
 <p>Nothing left to watch on your services. 🎉</p>
 {% endif %}
 
+<div class="filters">
+{% if report.groups.len() > 1 %}
+  <fieldset>
+    <legend>Show providers</legend>
+    {% for g in report.groups %}
+    <label><input type="checkbox" id="show-provider-{{ g.provider.id }}" checked> {{ g.provider.name }}</label>
+    {% endfor %}
+  </fieldset>
+{% endif %}
+{% if !report.other_movies.is_empty() || !report.other_shows.is_empty() %}
+  <fieldset>
+    <legend>Show titles not on your services</legend>
+    {% if !report.other_movies.is_empty() %}
+    <label><input type="checkbox" id="show-other-movies" checked> Movies</label>
+    {% endif %}
+    {% if !report.other_shows.is_empty() %}
+    <label><input type="checkbox" id="show-other-shows" checked> Series</label>
+    {% endif %}
+  </fieldset>
+{% endif %}
+</div>
+
 <div class="grid">
 {% for g in report.groups %}
-  <section>
+  <section id="provider-{{ g.provider.id }}">
     <h2>
       {% if let Some(icon) = g.provider.icon_url %}<img src="{{ icon }}" alt="">{% endif %}
       {{ g.provider.name }}
@@ -49,7 +81,7 @@
 {% endfor %}
 
 {% if !report.other_movies.is_empty() %}
-  <section class="other">
+  <section class="other" id="other-movies">
     <h2>Movies not on your services <span class="count">{{ report.other_movies.len() }}</span></h2>
     <ul>
       {% for it in report.other_movies %}
@@ -60,7 +92,7 @@
 {% endif %}
 
 {% if !report.other_shows.is_empty() %}
-  <section class="other">
+  <section class="other" id="other-shows">
     <h2>Series not on your services <span class="count">{{ report.other_shows.len() }}</span></h2>
     <ul>
       {% for it in report.other_shows %}

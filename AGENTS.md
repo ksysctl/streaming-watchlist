@@ -18,7 +18,7 @@ that distinction before editing. Use existing tests and examples first.
 - Map JustWatch responses in `src/jw/` (`titles.rs`, `packages.rs`). Keep the
   shared data format in `src/model/` compatible with `fixtures/demo.json`.
 - Put filtering, episode counts and provider grouping in `src/report/`.
-  Use the Askama templates in `templates/` for presentation.
+  Use the Askama templates in `static/templates/` for presentation.
 - Add new data sources as `LibrarySource` implementations in `src/source/`;
   caching lives in `CachedSource` (`cached.rs`), not in callers.
 - Keep routes, HTTP headers and error pages in `src/web/`. Both output

@@ -65,6 +65,7 @@ async fn filters_target_each_box_in_server_and_static_pages() {
         }
         assert!(html.contains(r#"id="show-other-movies" checked"#));
         assert!(html.contains(r#"id="show-other-shows" checked"#));
+        assert!(html.contains(r#"<button type="button" id="toggle-all""#));
     }
 }
 
@@ -93,6 +94,8 @@ fn empty_account_hides_demo_banner_and_all_cards() {
     assert!(!html.contains("<section"));
     assert!(!html.contains("ot on your services"));
     assert!(!html.contains("<input"));
+    assert!(!html.contains(r#"id="toggle-all""#));
+    assert!(!html.contains("<script"));
 }
 
 #[test]
@@ -120,6 +123,6 @@ fn linked_title_escapes_markup_and_quotes_in_attributes() {
     assert!(html.contains(r#"<a href="https://example.com/"#));
     assert!(html.contains(r#"target="_blank" rel="noopener""#));
     assert!(html.contains("script"));
-    assert!(!html.contains("<script>"));
+    assert!(!html.contains("<script>alert"));
     assert!(!html.contains(r#"" onclick=""#));
 }

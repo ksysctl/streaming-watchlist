@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block head %}
-{# The CSP allows no scripts, so the filter checkboxes work through :has(). #}
+{# The filter toggle buttons are checkboxes styled in css/base.css that work
+   through :has(). Only the "All" button needs a script (js/filters.js). #}
 <style>
   {% for g in report.groups %}
   main:has(#show-provider-{{ g.provider.id }}:not(:checked)) #provider-{{ g.provider.id }} { display: none; }
@@ -26,7 +27,12 @@
 <p>Nothing left to watch on your services. 🎉</p>
 {% endif %}
 
+{% let has_toggle_all = report.groups.len() > 1
+   || (!report.other_movies.is_empty() && !report.other_shows.is_empty()) %}
 <div class="filters">
+{% if has_toggle_all %}
+  <button type="button" id="toggle-all" aria-pressed="true" hidden>All</button>
+{% endif %}
 {% if report.groups.len() > 1 %}
   <fieldset>
     <legend>Show providers</legend>
@@ -47,6 +53,9 @@
   </fieldset>
 {% endif %}
 </div>
+{% if has_toggle_all %}
+<script>{% include "js/filters.js" %}</script>
+{% endif %}
 
 <div class="grid">
 {% for g in report.groups %}

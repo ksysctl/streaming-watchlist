@@ -1,0 +1,3 @@
+[general]
+# HTML templates, plus static/ for the css/ and js/ files they include.
+dirs = ["static/templates", "static"]

@@ -28,8 +28,8 @@ in memory for 30 minutes; use **Refresh** on the page to reload it.
 | `GET /healthz` | Returns `ok` without contacting JustWatch |
 
 Every response is sent with `Cache-Control: no-store` and a strict
-Content-Security-Policy (no scripts). Ctrl+C or SIGTERM lets open requests
-finish before the server exits. Set `RUST_LOG=streaming_watchlist=info,tower_http=debug`
+Content-Security-Policy (the only script allowed is the filters' **All** button,
+by hash). Ctrl+C or SIGTERM lets open requests finish before the server exits. Set `RUST_LOG=streaming_watchlist=info,tower_http=debug`
 to log each request.
 
 ## Try the demo
@@ -138,4 +138,4 @@ subfolder next to the code they cover.
 | `src/jw/` | JustWatch GraphQL client: `client.rs` (account calls), `graphql.rs` (requests, paging), `queries.rs`, `token.rs`, and `packages.rs`/`titles.rs`, which adapt responses to `model` |
 | `src/web/` | `routes.rs` (router, security headers), `handlers.rs`, `pages.rs` (shared page rendering), `error.rs`, `state.rs` |
 | `src/*/tests/` | Unit tests per module; `src/web/tests/` sends HTTP requests through the router |
-| `templates/` | The page |
+| `static/` | The page: `templates/` (HTML), and the `css/` and `js/` built into it |

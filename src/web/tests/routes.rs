@@ -3,6 +3,8 @@
 use std::{sync::Arc, time::Duration};
 
 use axum::http::{Method, StatusCode, header};
+use base64::prelude::{BASE64_STANDARD, Engine};
+use sha2::{Digest, Sha256};
 
 use super::{fixture_state, send};
 use crate::{
@@ -60,4 +62,22 @@ async fn gateway_timeout_carries_security_headers() {
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert!(headers.contains_key(header::CONTENT_SECURITY_POLICY));
+}
+
+#[tokio::test]
+async fn csp_allows_only_the_rendered_filters_script() {
+    let state = fixture_state("fixtures/demo.json");
+    let (_, headers, html) = send(&state, Method::GET, "/").await;
+    let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+    assert_eq!(html.matches("<script").count(), 1);
+    let script = html
+        .split_once("<script>")
+        .and_then(|(_, rest)| rest.split_once("</script>"))
+        .unwrap()
+        .0;
+    let hash = BASE64_STANDARD.encode(Sha256::digest(script));
+    assert!(
+        csp.contains(&format!("script-src 'sha256-{hash}';")),
+        "expected sha256-{hash} in {csp}"
+    );
 }

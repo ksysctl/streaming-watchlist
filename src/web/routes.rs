@@ -15,10 +15,14 @@ use super::{
 };
 use crate::jw;
 
-/// Inline styles only: no scripts, no third-party content but provider logos.
+/// SHA-256 of `static/js/filters.js` as rendered; a test fails with the new
+/// value when the script changes.
+const FILTERS_SCRIPT_HASH: &str = "sha256-iq76kcWuKnXIzwp4hvyGn2u5tACBbA3zsPj15zNF6YI=";
+
+/// Inline styles, the filters script by hash, and provider logos; nothing else.
 fn content_security_policy() -> String {
     format!(
-        "default-src 'none'; style-src 'unsafe-inline'; img-src {}; form-action 'self'; \
+        "default-src 'none'; script-src '{FILTERS_SCRIPT_HASH}'; style-src 'unsafe-inline'; img-src {}; form-action 'self'; \
          base-uri 'none'; frame-ancestors 'none'",
         jw::IMAGES
     )
